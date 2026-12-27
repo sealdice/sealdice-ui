@@ -50,9 +50,7 @@ app
 
 const store = useStore();
 
-store.trySignIn().then(() => {
-  app.mount('#app');
-});
+app.mount('#app');
 
 try {
   (window as any).store = store;

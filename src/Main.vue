@@ -116,20 +116,6 @@
   </el-drawer>
 
   <el-dialog
-    v-model="showDialog"
-    title=""
-    :close-on-click-modal="false"
-    :close-on-press-escape="false"
-    :show-close="false"
-    class="the-dialog">
-    <h3>输入密码解锁</h3>
-    <el-input v-model="password" type="password"></el-input>
-    <el-button type="primary" style="padding: 0px 50px; margin-top: 1rem" @click="doUnlock"
-      >确认</el-button
-    >
-  </el-dialog>
-
-  <el-dialog
     v-model="dialogLostConnectionVisible"
     title="主程序离线"
     :close-on-click-modal="false"
@@ -167,9 +153,7 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/zh-cn';
 import relativeTime from 'dayjs/plugin/relativeTime';
 
-import { passwordHash } from './utils';
 import { getNewUtils, postUtilsCheckNews } from './api/utils';
-import { checkSecurity } from './api/others';
 
 dayjs.locale('zh-cn');
 dayjs.extend(relativeTime);
@@ -177,7 +161,6 @@ dayjs.extend(relativeTime);
 const loading = useStorage('router-view-loading', true);
 
 const store = useStore();
-const password = ref('');
 
 const dialogFeed = ref(false);
 
@@ -206,62 +189,29 @@ const updateNews = async () => {
   }
 };
 
-const showDialog = computed(() => {
-  return !store.canAccess;
-});
-
 const dialogLostConnectionVisible = ref(false);
-
-const doUnlock = async () => {
-  const hash = await passwordHash(store.salt, password.value);
-  await store.signIn(hash);
-  if (store.canAccess) {
-    ElMessageBox.alert('欢迎回来，请开始使用。', '登录成功');
-    password.value = '';
-    checkPassword();
-    window.location.reload();
-  } else {
-    ElMessageBox.alert('错误的密码', '登录失败');
-    password.value = '';
-  }
-};
-
-const checkPassword = async () => {
-  if (!(await checkSecurity()).isOk) {
-    ElMessageBox.alert(
-      '欢迎使用海豹核心。<br/>如果您的服务开启在公网，为了保证您的安全性，请前往<b>“综合设置->基本设置”</b>界面，设置<b>UI 界面密码</b>。<br/>或切换为只有本机可访问。<br><b>如果您不了解上面在说什么，请务必设置一个密码</b>',
-      '提示',
-      { dangerouslyUseHTMLString: true },
-    );
-  }
-};
+let timerId: ReturnType<typeof setInterval>;
 
 onBeforeMount(async () => {
   store.getBaseInfo();
   store.getCustomText();
 
-  if (store.canAccess) {
-    checkPassword();
-  }
-
   timerId = setInterval(async () => {
-    // 没输入密码，先不心跳
-    if (!store.canAccess) {
-      return;
-    }
+    const token = store.token;
     try {
       await store.getBaseInfo();
       if (dialogLostConnectionVisible.value) {
         dialogLostConnectionVisible.value = false;
       }
     } catch (e: any) {
-      if (!e.response || e.response.status === 403) {
-        // 此时是连接不上，404
-        // e.response.status 有可能为 403
+      if (token !== store.token) return;
+      if (e.response?.status === 403) {
+        store.clearSession();
+      } else if (!e.response) {
         dialogLostConnectionVisible.value = true;
       }
     }
-  }, 5000) as any;
+  }, 5000);
 
   await updateNews();
 
@@ -271,8 +221,7 @@ onBeforeMount(async () => {
   }
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-let timerId: number;
+onBeforeUnmount(() => clearInterval(timerId));
 
 const rightbox = ref(null);
 

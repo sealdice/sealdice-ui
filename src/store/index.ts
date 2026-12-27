@@ -30,6 +30,7 @@ import {
 } from '~/api/im_connections';
 import { getBaseInfo, getHello, getLogFetchAndClear, getPreInfo } from '~/api/others';
 import { getSalt, signin } from '~/api/signin';
+import { isAxiosError } from 'axios';
 import type { addImConnectionForm } from '~/components/PageConnectInfoItems.vue';
 import type { AdvancedConfig } from '~/type.d.ts';
 import { toNumber } from 'lodash-es';
@@ -397,7 +398,8 @@ export const useStore = defineStore('main', {
     async diceConfigSet(data: DiceConfig) {
       await setDiceConfig(data);
       if (data.uiPassword) {
-        window.location.reload();
+        this.clearSession();
+        return;
       }
       await this.diceConfigGet();
     },
@@ -424,31 +426,42 @@ export const useStore = defineStore('main', {
     //   }
     // },
 
-    async signIn(password: string) {
-      try {
-        const ret = await signin(password);
-        const token = ret.token;
-        this.token = token;
-        localStorage.setItem('t', token);
-        this.canAccess = true;
-      } catch {
-        this.canAccess = false;
-      }
+    clearSession() {
+      this.canAccess = false;
+      this.token = '';
+      localStorage.removeItem('t');
     },
-    async trySignIn(): Promise<boolean> {
-      this.salt = (await getSalt()).salt;
-      const token = localStorage.getItem('t');
-      try {
-        await getHello();
-        this.token = token as string;
-        this.canAccess = true;
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      } catch (e) {
-        this.canAccess = false;
-        // 试图做一次登录，以获取 token
-        await this.signIn('defaultSignin');
+
+    async signIn(password: string, setupPassword = false) {
+      const { token } = await signin(password, setupPassword);
+      if (!token) throw new Error('登录失败');
+      localStorage.setItem('t', token);
+      this.token = token;
+      this.canAccess = true;
+    },
+
+    async trySignIn() {
+      const { salt, mode = 'password' } = await getSalt();
+      this.salt = salt;
+      if (mode === 'setup') {
+        this.clearSession();
+        return mode;
       }
-      return this.token != '';
+
+      const token = localStorage.getItem('t');
+      if (token) {
+        try {
+          await getHello();
+          this.token = token;
+          this.canAccess = true;
+          return mode;
+        } catch (error) {
+          if (!isAxiosError(error) || error.response?.status !== 403) throw error;
+          this.clearSession();
+        }
+      }
+      if (mode === 'passwordless') await this.signIn('defaultSignin');
+      return mode;
     },
   },
 });

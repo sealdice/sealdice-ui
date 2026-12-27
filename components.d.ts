@@ -91,6 +91,7 @@ declare module 'vue' {
     IBiFiletypeXlsx: typeof import('~icons/bi/filetype-xlsx')['default']
     IBiFolder2: typeof import('~icons/bi/folder2')['default']
     ICarbonContainerSoftware: typeof import('~icons/carbon/container-software')['default']
+    LoginPanel: typeof import('./src/components/LoginPanel.vue')['default']
     Menu: typeof import('./src/components/Menu.vue')['default']
     Nested: typeof import('./src/components/utils/nested.vue')['default']
     PackageFileTree: typeof import('./src/components/mod/package/PackageFileTree.vue')['default']
