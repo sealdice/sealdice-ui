@@ -20,10 +20,6 @@ export function getHello() {
   return request('get', 'hello');
 }
 
-export function checkSecurity() {
-  return request<{ isOk: boolean }>('get', 'checkSecurity');
-}
-
 export function postToolOnebot() {
   return request<{
     ok: boolean;

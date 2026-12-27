@@ -476,7 +476,7 @@
       <template #label>
         <div>
           <span>UI 界面密码</span>
-          <el-tooltip content="公网用户一定要加，登录后会自动记住一段时间！">
+          <el-tooltip content="新旧版 UI 共用此密码。留空保留原密码，修改后所有设备需重新登录。">
             <el-icon><question-filled /></el-icon>
           </el-tooltip>
         </div>
@@ -939,8 +939,10 @@ onBeforeUnmount(() => {
 
 const submit = async () => {
   const mod = objDiff(config.value, store.curDice.config);
-  if (mod.uiPassword) {
+  if (mod.uiPassword?.trim()) {
     mod.uiPassword = await passwordHash(store.salt, mod.uiPassword);
+  } else {
+    delete mod.uiPassword;
   }
 
   if (mod.diceMasters) {
